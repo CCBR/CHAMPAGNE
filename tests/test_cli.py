@@ -9,6 +9,7 @@ import tempfile
 
 import pytest
 from ccbr_tools.shell import shell_run
+from champagne.src.__main__ import repo_base as installed_repo_base
 from click.testing import CliRunner
 
 from src.__main__ import cli
@@ -45,6 +46,27 @@ def test_citation():
         check=False,
     ).stdout
     assert "title = {CHAMPAGNE" in output
+
+
+def test_packaged_pipeline_scripts_are_executable():
+    source_root = pathlib.Path(__file__).resolve().parents[1]
+    source_scripts = [source_root / "main.py", *(source_root / "bin").iterdir()]
+    executable_scripts = [
+        path.relative_to(source_root)
+        for path in source_scripts
+        if path.is_file() and path.stat().st_mode & 0o111
+    ]
+    assert pathlib.Path("bin/check_samplesheet.py") in executable_scripts
+
+    installed_root = installed_repo_base()
+    not_executable = [
+        str(path)
+        for path in executable_scripts
+        if not os.access(installed_root / path, os.X_OK)
+    ]
+    assert not not_executable, (
+        "Installed pipeline scripts are not executable: " + ", ".join(not_executable)
+    )
 
 
 @pytest.fixture
