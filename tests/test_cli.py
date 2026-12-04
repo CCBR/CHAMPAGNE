@@ -1,18 +1,13 @@
-import json
 import os.path
 import pathlib
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
 
 import pytest
 from ccbr_tools.shell import shell_run
 from champagne.src.__main__ import repo_base as installed_repo_base
-from click.testing import CliRunner
-
-from src.__main__ import cli
 
 
 def test_help():
@@ -69,58 +64,17 @@ def test_packaged_pipeline_scripts_are_executable():
     )
 
 
-@pytest.fixture
-def fake_nextflow(monkeypatch, tmp_path):
-    """Record Nextflow arguments without depending on runner internals."""
-    (tmp_path / "nextflow.config").touch()
-    executable = tmp_path / "nextflow"
-    recorder = (
-        "import json\n"
-        "import sys\n"
-        "with open('nextflow_calls.jsonl', 'a') as calls:\n"
-        "    calls.write(json.dumps(sys.argv[1:]) + '\\n')\n"
-    )
-    executable.write_text(
-        f"#!/bin/sh\nexec {shlex.quote(sys.executable)} -c "
-        f'{shlex.quote(recorder)} "$@"\n'
-    )
-    executable.chmod(0o755)
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
-    return tmp_path / "nextflow_calls.jsonl"
-
-
-def test_preview(fake_nextflow, tmp_path):
-    result = CliRunner().invoke(
-        cli, ["run", "--output", str(tmp_path), "--mode", "local", "-preview"]
-    )
-    assert result.exit_code == 0, result.output
-    calls = [json.loads(line) for line in fake_nextflow.read_text().splitlines()]
-    assert len(calls) == 1
-    assert calls[0][0] == "run"
-    assert "-preview" in calls[0] and "-resume" in calls[0]
-
-
-def test_forceall(fake_nextflow, tmp_path):
-    result = CliRunner().invoke(
-        cli,
-        ["run", "--output", str(tmp_path), "--mode", "local", "--forceall", "-preview"],
-    )
-    assert result.exit_code == 0, result.output
-    calls = [json.loads(line) for line in fake_nextflow.read_text().splitlines()]
-    assert len(calls) == 1
-    assert calls[0][0] == "run"
-    assert "-preview" in calls[0] and "-resume" not in calls[0]
-
-
 @pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
 @pytest.mark.parametrize("force_all", [False, True], ids=["resume", "forceall"])
 def test_real_nextflow_preview(tmp_path, force_all):
     repo = pathlib.Path(__file__).resolve().parents[1]
-    runner = CliRunner()
-    result = runner.invoke(cli, ["init", "--output", str(tmp_path)])
-    assert result.exit_code == 0, result.output
+    champagne = str(repo / "bin/champagne")
+    shell_run(
+        shlex.join([champagne, "init", "--output", str(tmp_path)]),
+        capture_output=False,
+    )
 
-    args = ["run", "--output", str(tmp_path), "--mode", "local"]
+    args = [champagne, "run", "--output", str(tmp_path), "--mode", "local"]
     if force_all:
         args.append("--forceall")
     args.extend(
@@ -132,8 +86,7 @@ def test_real_nextflow_preview(tmp_path, force_all):
             str(repo / "tests/data"),
         ]
     )
-    result = runner.invoke(cli, args)
-    assert result.exit_code == 0, result.output
+    shell_run(shlex.join(args), capture_output=False)
 
     log = (tmp_path / ".nextflow.log").read_text()
     launcher = next(
