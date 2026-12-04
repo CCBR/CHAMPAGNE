@@ -1,10 +1,12 @@
+import json
 import os.path
 import pathlib
+import shlex
+import shutil
 import subprocess
+import sys
 import tempfile
-from unittest.mock import Mock
 
-import ccbr_tools.pipeline.nextflow
 import pytest
 from ccbr_tools.shell import shell_run
 from click.testing import CliRunner
@@ -46,33 +48,80 @@ def test_citation():
 
 
 @pytest.fixture
-def mock_nextflow(monkeypatch, tmp_path):
-    """Capture Nextflow commands without launching external processes."""
+def fake_nextflow(monkeypatch, tmp_path):
+    """Record Nextflow arguments without depending on runner internals."""
     (tmp_path / "nextflow.config").touch()
-    mock_run = Mock()
-    monkeypatch.setattr(ccbr_tools.pipeline.nextflow, "shell_run", mock_run)
-    return mock_run
+    executable = tmp_path / "nextflow"
+    recorder = (
+        "import json\n"
+        "import sys\n"
+        "with open('nextflow_calls.jsonl', 'a') as calls:\n"
+        "    calls.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+    )
+    executable.write_text(
+        f"#!/bin/sh\nexec {shlex.quote(sys.executable)} -c "
+        f'{shlex.quote(recorder)} "$@"\n'
+    )
+    executable.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    return tmp_path / "nextflow_calls.jsonl"
 
 
-def test_preview(mock_nextflow, tmp_path):
+def test_preview(fake_nextflow, tmp_path):
     result = CliRunner().invoke(
         cli, ["run", "--output", str(tmp_path), "--mode", "local", "-preview"]
     )
     assert result.exit_code == 0, result.output
-    mock_nextflow.assert_called_once()
-    cmd_line = mock_nextflow.call_args.args[0]
-    assert "-preview" in cmd_line and "-resume" in cmd_line
+    calls = [json.loads(line) for line in fake_nextflow.read_text().splitlines()]
+    assert len(calls) == 1
+    assert calls[0][0] == "run"
+    assert "-preview" in calls[0] and "-resume" in calls[0]
 
 
-def test_forceall(mock_nextflow, tmp_path):
+def test_forceall(fake_nextflow, tmp_path):
     result = CliRunner().invoke(
         cli,
         ["run", "--output", str(tmp_path), "--mode", "local", "--forceall", "-preview"],
     )
     assert result.exit_code == 0, result.output
-    mock_nextflow.assert_called_once()
-    cmd_line = mock_nextflow.call_args.args[0]
-    assert "-preview" in cmd_line and "-resume" not in cmd_line
+    calls = [json.loads(line) for line in fake_nextflow.read_text().splitlines()]
+    assert len(calls) == 1
+    assert calls[0][0] == "run"
+    assert "-preview" in calls[0] and "-resume" not in calls[0]
+
+
+@pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
+@pytest.mark.parametrize("force_all", [False, True], ids=["resume", "forceall"])
+def test_real_nextflow_preview(tmp_path, force_all):
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    runner = CliRunner()
+    result = runner.invoke(cli, ["init", "--output", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+
+    args = ["run", "--output", str(tmp_path), "--mode", "local"]
+    if force_all:
+        args.append("--forceall")
+    args.extend(
+        [
+            "-preview",
+            "-c",
+            str(repo / "tests/nxf/ci_stub.config"),
+            "--index_dir",
+            str(repo / "tests/data"),
+        ]
+    )
+    result = runner.invoke(cli, args)
+    assert result.exit_code == 0, result.output
+
+    log = (tmp_path / ".nextflow.log").read_text()
+    launcher = next(
+        line for line in log.splitlines() if "nextflow.cli.Launcher - $>" in line
+    )
+    command = launcher.split()
+    assert "-preview" in command
+    assert ("-resume" in command) is not force_all
+    assert "Execution complete -- Goodbye" in log
+    assert not any("] ERROR " in line for line in log.splitlines())
 
 
 def test_init():
