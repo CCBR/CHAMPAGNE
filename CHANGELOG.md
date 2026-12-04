@@ -1,4 +1,4 @@
-## CHAMPAGNE development version
+## CHAMPAGNE 0.7.1
 
 - Fix permission errors when running workflows installed with `pip`. (#406, @kelly-sovacool)
 - Pin `ccbr_tools` to v0.7. (#400, @kelly-sovacool)
