@@ -1,15 +1,13 @@
 import os.path
 import pathlib
+import shlex
+import shutil
 import subprocess
 import tempfile
-from unittest.mock import Mock
 
-import ccbr_tools.pipeline.nextflow
 import pytest
 from ccbr_tools.shell import shell_run
-from click.testing import CliRunner
-
-from src.__main__ import cli
+from champagne.src.__main__ import repo_base as installed_repo_base
 
 
 def test_help():
@@ -45,34 +43,60 @@ def test_citation():
     assert "title = {CHAMPAGNE" in output
 
 
-@pytest.fixture
-def mock_nextflow(monkeypatch, tmp_path):
-    """Capture Nextflow commands without launching external processes."""
-    (tmp_path / "nextflow.config").touch()
-    mock_run = Mock()
-    monkeypatch.setattr(ccbr_tools.pipeline.nextflow, "shell_run", mock_run)
-    return mock_run
+def test_packaged_pipeline_scripts_are_executable():
+    source_root = pathlib.Path(__file__).resolve().parents[1]
+    source_scripts = [source_root / "main.py", *(source_root / "bin").iterdir()]
+    executable_scripts = [
+        path.relative_to(source_root)
+        for path in source_scripts
+        if path.is_file() and path.stat().st_mode & 0o111
+    ]
+    assert pathlib.Path("bin/check_samplesheet.py") in executable_scripts
 
-
-def test_preview(mock_nextflow, tmp_path):
-    result = CliRunner().invoke(
-        cli, ["run", "--output", str(tmp_path), "--mode", "local", "-preview"]
+    installed_root = installed_repo_base()
+    not_executable = [
+        str(path)
+        for path in executable_scripts
+        if not os.access(installed_root / path, os.X_OK)
+    ]
+    assert not not_executable, (
+        "Installed pipeline scripts are not executable: " + ", ".join(not_executable)
     )
-    assert result.exit_code == 0, result.output
-    mock_nextflow.assert_called_once()
-    cmd_line = mock_nextflow.call_args.args[0]
-    assert "-preview" in cmd_line and "-resume" in cmd_line
 
 
-def test_forceall(mock_nextflow, tmp_path):
-    result = CliRunner().invoke(
-        cli,
-        ["run", "--output", str(tmp_path), "--mode", "local", "--forceall", "-preview"],
+@pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
+@pytest.mark.parametrize("force_all", [False, True], ids=["resume", "forceall"])
+def test_real_nextflow_preview(tmp_path, force_all):
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    champagne = str(repo / "bin/champagne")
+    shell_run(
+        shlex.join([champagne, "init", "--output", str(tmp_path)]),
+        capture_output=False,
     )
-    assert result.exit_code == 0, result.output
-    mock_nextflow.assert_called_once()
-    cmd_line = mock_nextflow.call_args.args[0]
-    assert "-preview" in cmd_line and "-resume" not in cmd_line
+
+    args = [champagne, "run", "--output", str(tmp_path), "--mode", "local"]
+    if force_all:
+        args.append("--forceall")
+    args.extend(
+        [
+            "-preview",
+            "-c",
+            str(repo / "tests/nxf/ci_stub.config"),
+            "--index_dir",
+            str(repo / "tests/data"),
+        ]
+    )
+    shell_run(shlex.join(args), capture_output=False)
+
+    log = (tmp_path / ".nextflow.log").read_text()
+    launcher = next(
+        line for line in log.splitlines() if "nextflow.cli.Launcher - $>" in line
+    )
+    command = launcher.split()
+    assert "-preview" in command
+    assert ("-resume" in command) is not force_all
+    assert "Execution complete -- Goodbye" in log
+    assert not any("] ERROR " in line for line in log.splitlines())
 
 
 def test_init():
