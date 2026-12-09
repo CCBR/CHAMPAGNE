@@ -1,5 +1,7 @@
 ## CHAMPAGNE development version
 
+## CHAMPAGNE 0.7.1
+
 - Fix documentation links to installation instructions, nf-core guidance, and publication full text. (#407, @kelly-sovacool)
 - Fix permission errors when running workflows installed with `pip`. (#406, @kelly-sovacool)
 - Pin `ccbr_tools` to v0.7. (#400, @kelly-sovacool)
