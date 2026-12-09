@@ -1,3 +1,5 @@
+## CHAMPAGNE development version
+
 ## CHAMPAGNE 0.7.1
 
 - Fix documentation links to installation instructions, nf-core guidance, and publication full text. (#407, @kelly-sovacool)
