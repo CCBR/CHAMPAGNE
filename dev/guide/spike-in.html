@@ -488,7 +488,7 @@ gtag('config', 'G-D3SL9V30KL', { 'anonymize_ip': true});
 <h4 class="anchored" data-anchor-id="normalization-method">normalization method</h4>
 <p>CHAMPAGNE implements two methods for spike-in normalization:</p>
 <ul>
-<li><p><strong>delorenzi</strong>: This method uses <a href="https://deeptools.readthedocs.io/en/develop/content/tools/multiBamSummary.html#output-optional-options"><code>deepTools multiBamSummary --scalingFactors</code></a> to calculate the scaling factors, which is similar to the method described here: <a href="https://doi.org/10.1101/gr.168260.113">10.1101/gr.168260.113</a>. To use this method, set the <code>spike_norm_method</code> parameter to <code>delorenzi</code> (default).</p></li>
+<li><p><strong>delorenzi</strong>: This method uses <a href="https://deeptools.readthedocs.io/en/develop/content/tools/multiBamSummary.html#output-optional-options"><code>deepTools multiBamSummary --scalingFactors</code></a> to calculate the scaling factors, which is similar to the method described here: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4079971/">10.1101/gr.168260.113</a>. To use this method, set the <code>spike_norm_method</code> parameter to <code>delorenzi</code> (default).</p></li>
 <li><p><strong>guenther</strong>: This method is described in the supplementary material of <a href="https://doi.org/10.1016/j.celrep.2014.10.018">10.1016/j.celrep.2014.10.018</a>. Reads are scaled by the minimum number of reads aligning to the spike-in genome across all samples. To use this method, set the <code>spike_norm_method</code> parameter to <code>guenther</code>.</p></li>
 </ul>
 </section>
