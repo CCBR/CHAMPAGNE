@@ -3,11 +3,11 @@
 **CH**rom**A**tin i**M**muno **P**recipit**A**tion sequencin**G** a**N**alysis pip**E**line
 
 [![build](https://github.com/CCBR/CHAMPAGNE/actions/workflows/build.yml/badge.svg)](https://github.com/CCBR/CHAMPAGNE/actions/workflows/build.yml)
-[![docs](https://github.com/CCBR/CHAMPAGNE/actions/workflows/docs-quarto.yml/badge.svg)](https://ccbr.github.io/CHAMPAGNE)
+[![docs](https://github.com/CCBR/CHAMPAGNE/actions/workflows/docs-quarto.yml/badge.svg)](https://ccbr.github.io/CHAMPAGNE/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.10516078.svg)](https://doi.org/10.5281/zenodo.10516078)
 [![release](https://img.shields.io/github/v/release/CCBR/CHAMPAGNE?color=blue&label=latest%20release)](https://github.com/CCBR/CHAMPAGNE/releases/latest)
 
-View the full documentation website: <https://ccbr.github.io/CHAMPAGNE>
+View the full documentation website: <https://ccbr.github.io/CHAMPAGNE/>
 
 <a href="https://ccbr.github.io/CHAMPAGNE/latest/diagram/">
 <figure>
@@ -23,7 +23,7 @@ View the full documentation website: <https://ccbr.github.io/CHAMPAGNE>
 
 Champagne is installed on the [Biowulf HPC](#biowulf).
 For installation in other execution environments,
-refer to the [docs](https://ccbr.github.io/CHAMPAGNE/latest/nextflow.html).
+refer to the [docs](https://ccbr.github.io/CHAMPAGNE/latest/nextflow/).
 
 ### Biowulf
 
@@ -147,4 +147,4 @@ instead follow nf-core's instructions[^2].
 
 [^1]: nektool https://github.com/beardymcjohnface/nektool
 
-[^2]: instructions for nf-core pipelines https://nf-co.re/docs/contributing/tutorials/creating_with_nf_core
+[^2]: instructions for nf-core pipelines https://nf-co.re/docs/contributing/contribute-new-pipelines
