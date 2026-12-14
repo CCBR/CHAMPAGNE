@@ -1,5 +1,7 @@
 ## CHAMPAGNE development version
 
+- Keep `nextflow inspect` JSON parseable by skipping Spooker during inspection. (#412, @kelly-sovacool)
+
 ## CHAMPAGNE 0.7.1
 
 - Fix documentation links to installation instructions, nf-core guidance, and publication full text. (#407, @kelly-sovacool)

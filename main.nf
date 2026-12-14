@@ -31,15 +31,6 @@ include { CUSTOM_COUNTFASTQ        } from './modules/CCBR/custom/countfastq'
 // Plugins
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
-workflow.onComplete {
-    if (!workflow.stubRun && !workflow.commandLine.contains('-preview')) {
-        def message = Utils.spooker(workflow)
-        if (message) {
-            println message
-        }
-    }
-}
-
 workflow version {
     println "CHAMPAGNE ${workflow.manifest.version}"
 }
@@ -84,6 +75,15 @@ workflow LOG {
 // MAIN WORKFLOW
 workflow {
     main:
+    workflow.onComplete = {
+        if (!workflow.stubRun && !workflow.commandLine.contains('-preview')) {
+            def message = Utils.spooker(workflow)
+            if (message) {
+                println message
+            }
+        }
+    }
+
     LOG()
     if (params.build_reference) {
         if (!params.genome_fasta || !params.genes_gtf || !params.read_length) {
