@@ -186,7 +186,18 @@
     "href": "changelog.html",
     "title": "Changelog",
     "section": "",
-    "text": "Fix documentation links to installation instructions, nf-core guidance, and publication full text. (#407, @kelly-sovacool)\nFix permission errors when running workflows installed with pip. (#406, @kelly-sovacool)\nPin ccbr_tools to v0.7. (#400, @kelly-sovacool)\nThe documentation website is now built with Quarto and uses the FNL theme, with a version selector for viewing docs of past releases. (#394, @kelly-sovacool)",
+    "text": "Keep nextflow inspect JSON parseable by skipping Spooker during inspection. (#412, @kelly-sovacool)",
+    "crumbs": [
+      "Home",
+      "Changelog"
+    ]
+  },
+  {
+    "objectID": "changelog.html#champagne-0.7.2",
+    "href": "changelog.html#champagne-0.7.2",
+    "title": "Changelog",
+    "section": "",
+    "text": "Keep nextflow inspect JSON parseable by skipping Spooker during inspection. (#412, @kelly-sovacool)",
     "crumbs": [
       "Home",
       "Changelog"
@@ -196,8 +207,8 @@
     "objectID": "changelog.html#champagne-0.7.1",
     "href": "changelog.html#champagne-0.7.1",
     "title": "Changelog",
-    "section": "",
-    "text": "Fix documentation links to installation instructions, nf-core guidance, and publication full text. (#407, @kelly-sovacool)\nFix permission errors when running workflows installed with pip. (#406, @kelly-sovacool)\nPin ccbr_tools to v0.7. (#400, @kelly-sovacool)\nThe documentation website is now built with Quarto and uses the FNL theme, with a version selector for viewing docs of past releases. (#394, @kelly-sovacool)",
+    "section": "CHAMPAGNE 0.7.1",
+    "text": "CHAMPAGNE 0.7.1\n\nFix documentation links to installation instructions, nf-core guidance, and publication full text. (#407, @kelly-sovacool)\nFix permission errors when running workflows installed with pip. (#406, @kelly-sovacool)\nPin ccbr_tools to v0.7. (#400, @kelly-sovacool)\nThe documentation website is now built with Quarto and uses the FNL theme, with a version selector for viewing docs of past releases. (#394, @kelly-sovacool)",
     "crumbs": [
       "Home",
       "Changelog"
