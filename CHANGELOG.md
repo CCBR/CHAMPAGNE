@@ -1,4 +1,4 @@
-## CHAMPAGNE development version
+## CHAMPAGNE 0.7.2
 
 - Keep `nextflow inspect` JSON parseable by skipping Spooker during inspection. (#412, @kelly-sovacool)
 
