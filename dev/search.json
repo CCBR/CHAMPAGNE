@@ -182,22 +182,11 @@
     ]
   },
   {
-    "objectID": "changelog.html",
-    "href": "changelog.html",
+    "objectID": "changelog.html#champagne-0.7.2",
+    "href": "changelog.html#champagne-0.7.2",
     "title": "Changelog",
-    "section": "",
-    "text": "Keep nextflow inspect JSON parseable by skipping Spooker during inspection. (#412, @kelly-sovacool)",
-    "crumbs": [
-      "Home",
-      "Changelog"
-    ]
-  },
-  {
-    "objectID": "changelog.html#champagne-development-version",
-    "href": "changelog.html#champagne-development-version",
-    "title": "Changelog",
-    "section": "",
-    "text": "Keep nextflow inspect JSON parseable by skipping Spooker during inspection. (#412, @kelly-sovacool)",
+    "section": "CHAMPAGNE 0.7.2",
+    "text": "CHAMPAGNE 0.7.2\n\nKeep nextflow inspect JSON parseable by skipping Spooker during inspection. (#412, @kelly-sovacool)",
     "crumbs": [
       "Home",
       "Changelog"
