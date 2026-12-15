@@ -86,6 +86,59 @@ def test_nextflow_config_parses(tmp_path, parser):
 
 
 @pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
+@pytest.mark.parametrize("parser", ["v1", "v2"])
+def test_nextflow_config_overrides(tmp_path, parser):
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    probe = tmp_path / "probe.nf"
+    probe.write_text(
+        """\
+process CONCAT_INPUTS_PROBE {
+    input:
+    val meta
+
+    output:
+    stdout
+
+    script:
+    def pooling = task.ext.prefix != null
+    "echo 'pooling=$pooling'"
+}
+
+workflow POOL_INPUTS {
+    CONCAT_INPUTS_PROBE([id: 'probe']).view()
+}
+
+workflow {
+    println "normalization=${params.deeptools_normalize_samples}"
+    POOL_INPUTS()
+}
+"""
+    )
+    result = subprocess.run(
+        [
+            "nextflow",
+            "-q",
+            "-C",
+            str(repo / "nextflow.config"),
+            "run",
+            str(probe),
+            "--deeptools_normalize_using",
+            "CPM",
+            "--build_reference",
+            "true",
+        ],
+        cwd=tmp_path,
+        env={**os.environ, "NXF_SYNTAX_PARSER": parser},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    output = result.stdout.splitlines()
+    assert "normalization=CPM" in output
+    assert "pooling=false" in output
+
+
+@pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
 @pytest.mark.parametrize("force_all", [False, True], ids=["resume", "forceall"])
 def test_real_nextflow_preview(tmp_path, force_all):
     repo = pathlib.Path(__file__).resolve().parents[1]
