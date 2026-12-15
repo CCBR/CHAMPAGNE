@@ -1,3 +1,4 @@
+import json
 import os.path
 import pathlib
 import shlex
@@ -62,6 +63,79 @@ def test_packaged_pipeline_scripts_are_executable():
     assert not not_executable, (
         "Installed pipeline scripts are not executable: " + ", ".join(not_executable)
     )
+
+
+@pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
+@pytest.mark.parametrize("parser", ["v1", "v2"])
+def test_nextflow_config_parses(tmp_path, parser):
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        ["nextflow", "-q", "config", "-o", "json", str(repo)],
+        cwd=tmp_path,
+        env={**os.environ, "NXF_SYNTAX_PARSER": parser},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    config = json.loads(result.stdout)
+    params = config["params"]
+    assert params["deeptools_normalize_samples"] == params["deeptools_normalize_using"]
+    assert config["outputDir"] == params["outputDir"]
+    assert params["tracedir"] == f"{params['outputDir']}/pipeline_info"
+    assert "withName:.*POOL_INPUTS:CONCAT_INPUTS.*" in config["process"]
+
+
+@pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
+@pytest.mark.parametrize("parser", ["v1", "v2"])
+def test_nextflow_config_overrides(tmp_path, parser):
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    probe = tmp_path / "probe.nf"
+    probe.write_text(
+        """\
+process CONCAT_INPUTS_PROBE {
+    input:
+    val meta
+
+    output:
+    stdout
+
+    script:
+    def pooling = task.ext.prefix != null
+    "echo 'pooling=$pooling'"
+}
+
+workflow POOL_INPUTS {
+    CONCAT_INPUTS_PROBE([id: 'probe']).view()
+}
+
+workflow {
+    println "normalization=${params.deeptools_normalize_samples}"
+    POOL_INPUTS()
+}
+"""
+    )
+    result = subprocess.run(
+        [
+            "nextflow",
+            "-q",
+            "-C",
+            str(repo / "nextflow.config"),
+            "run",
+            str(probe),
+            "--deeptools_normalize_using",
+            "CPM",
+            "--build_reference",
+            "true",
+        ],
+        cwd=tmp_path,
+        env={**os.environ, "NXF_SYNTAX_PARSER": parser},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    output = result.stdout.splitlines()
+    assert "normalization=CPM" in output
+    assert "pooling=false" in output
 
 
 @pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
