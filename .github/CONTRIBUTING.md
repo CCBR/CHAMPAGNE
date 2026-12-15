@@ -98,10 +98,85 @@ Run the tests with `python -m pytest`.
 If you change the **workflow**, please run the workflow with the test profile
 and make sure your new feature or bug fix works as intended.
 
+Nextflow module tests use [nf-test](https://www.nf-test.com/).
+On Biowulf, load the dependencies and run from the repository root:
+
+```sh
+module load ccbrpipeliner nextflow python/3.12
+nf-test test --profile "+singularity"
+```
+
+On Apple Silicon macOS, install Pixi, Podman, and nf-test. Start the
+Podman machine, then run from the repository root:
+
+```sh
+podman machine start
+pixi run -e test test-podman
+```
+
+Pixi supplies Nextflow. The Podman test profile runs AMD64 containers, so the
+Podman machine must support AMD64 emulation. Test fixtures and container images
+require internet access. If Java reports certificate verification errors while
+connected to a VPN, retry off the VPN or configure Java to trust your
+organization's CA; do not disable certificate verification.
+
+CI runs the same tests with `--profile "+docker"`, and only runs the tests
+affected by a pull request. Add new module tests in each module's `tests/`
+directory; test data paths are defined in `tests/test-data.config`.
+
+Run only local module and subworkflow tests with:
+
+```sh
+pixi run -e test nf-test test modules/local subworkflows/local --profile +podman
+```
+
+Follow the nf-core component layout for all modules and subworkflows:
+
+- Each module contains exactly one process in
+  `modules/local/<tool>/main.nf` or
+  `modules/local/<tool>/<subtool>/main.nf`. For example, deepTools coverage
+  and summary processes live in `deeptools/bam_coverage/main.nf` and
+  `deeptools/multibam_summary/main.nf`, respectively.
+- Each subworkflow contains exactly one named workflow in
+  `subworkflows/local/<name>/main.nf`.
+- Use lowercase directory names with underscores. Keep templates and other
+  supporting files beside the component that uses them.
+- Put nf-test suites in the component's `tests/` directory, named
+  `main.nf.test` and, for real-execution cases, `main.real.nf.test`.
+  The suite's script declaration must be `script "../main.nf"`.
+- Include components by directory, updating relative paths and test setup
+  scripts whenever moving a component. Preserve process names and aliases
+  so process selectors, output naming, and publish rules remain unchanged.
+
+Check nf-test discovery without running containers:
+
+```sh
+pixi run nf-test test modules/local subworkflows/local --dry-run
+```
+
+Real-execution cases are in `main.real.nf.test` and tagged `real`; the existing
+stub cases remain in `main.nf.test`. Real cases use the production processes
+with small local fixtures or reproducible generated datasets. Containers match
+the pipeline, except peak-workflow plotting uses the smaller pinned
+`rocker/tidyverse:4.3.0` image to run the same R scripts.
+Run the real cases alone with:
+
+```sh
+pixi run -e test nf-test test modules/local subworkflows/local --tag real --profile +podman
+```
+
+The shared generator in `tests/helpers/chipseq.nf` creates small indexed BAMs,
+FASTQs, peak sets, references, and motif databases. It runs during test setup;
+no large generated alignments are committed. Initial container pulls can be
+large even though the test datasets are small. Keep the real scientific-output
+assertions separate from the faster stub metadata and wiring checks.
+
 #### document
 
 If you have added a new feature or changed the API of an existing feature,
 you will likely need to update the documentation in `docs/`.
+The docs website is built with [Quarto](https://quarto.org/).
+Preview it locally with `quarto preview docs`.
 
 ### Commit and push your changes
 

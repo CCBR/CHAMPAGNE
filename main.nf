@@ -2,46 +2,41 @@ nextflow.enable.dsl = 2
 
 // SUBWORKFLOWS
 include { FASTQ_DOWNLOAD_PREFETCH_FASTERQDUMP_SRATOOLS as DOWNLOAD_FASTQ } from './subworkflows/nf-core/fastq_download_prefetch_fasterqdump_sratools/'
-include { INPUT_CHECK              } from './subworkflows/local/input_check.nf'
-include { PREPARE_GENOME           } from './subworkflows/local/prepare_genome.nf'
+include { INPUT_CHECK              } from './subworkflows/local/input_check'
+include { PREPARE_GENOME           } from './subworkflows/local/prepare_genome'
 include { ALIGN_SPIKEIN            } from './subworkflows/local/spikein/'
 include { POOL_INPUTS              } from './subworkflows/local/pool_inputs/'
 include { FILTER_BLACKLIST         } from './subworkflows/CCBR/filter_blacklist/'
-include { ALIGN_GENOME             } from "./subworkflows/local/align.nf"
-include { DEDUPLICATE              } from "./subworkflows/local/deduplicate.nf"
+include { ALIGN_GENOME             } from "./subworkflows/local/align"
+include { DEDUPLICATE              } from "./subworkflows/local/deduplicate"
 include { DEEPTOOLS                } from "./subworkflows/local/deeptools"
-include { QC                       } from './subworkflows/local/qc.nf'
-include { CALL_PEAKS               } from './subworkflows/local/peaks.nf'
+include { QC                       } from './subworkflows/local/qc'
+include { CALL_PEAKS               } from './subworkflows/local/peaks'
 include { CONSENSUS_PEAKS as CONSENSUS_UNION } from './subworkflows/CCBR/consensus_peaks/'
 include { MOTIFS as MOTIFS_PEAKS;
           MOTIFS as MOTIFS_CONS_UNION;
           MOTIFS as MOTIFS_CONS_CORCES       } from './subworkflows/local/motifs/'
 include { ANNOTATE as ANNOTATE_CONS_UNION;
-          ANNOTATE as ANNOTATE_CONS_CORCES   } from './subworkflows/local/annotate.nf'
+          ANNOTATE as ANNOTATE_CONS_CORCES   } from './subworkflows/local/annotate'
 include { DIFF                     } from './subworkflows/local/differential/'
 
 // MODULES
 include { CUTADAPT                 } from "./modules/CCBR/cutadapt/"
-include { PHANTOM_PEAKS
-          PPQT_PROCESS
-          MULTIQC                  } from "./modules/local/qc.nf"
+include { PHANTOM_PEAKS } from "./modules/local/phantompeakqualtools/run_spp"
+include { PPQT_PROCESS } from "./modules/local/phantompeakqualtools/process"
+include { MULTIQC } from "./modules/local/multiqc"
 include { CONSENSUS_CORCES         } from "./modules/local/consensus/corces/main.nf"
 include { CUSTOM_COUNTFASTQ        } from './modules/CCBR/custom/countfastq'
 
 // Plugins
 include { validateParameters; paramsSummaryLog } from 'plugin/nf-schema'
 
-workflow.onComplete {
-    if (!workflow.stubRun && !workflow.commandLine.contains('-preview')) {
-        def message = Utils.spooker(workflow)
-        if (message) {
-            println message
-        }
-    }
-}
-
 workflow version {
     println "CHAMPAGNE ${workflow.manifest.version}"
+}
+
+workflow MAKE_REFERENCE {
+    error "The 'MAKE_REFERENCE' entrypoint has been removed. Use the '--build_reference' flag instead."
 }
 
 workflow debug {
@@ -60,11 +55,6 @@ workflow DOWNLOAD_SRA {
     DOWNLOAD_FASTQ(ch_sra, file('BLANK'))
 
 }
-
-workflow MAKE_REFERENCE {
-    PREPARE_GENOME()
-}
-
 
 workflow LOG {
     log.info """\
@@ -85,12 +75,27 @@ workflow LOG {
 // MAIN WORKFLOW
 workflow {
     main:
+    workflow.onComplete = {
+        if (!workflow.stubRun && !workflow.commandLine.contains('-preview')) {
+            def message = Utils.spooker(workflow)
+            if (message) {
+                println message
+            }
+        }
+    }
+
     LOG()
-    validateParameters()
+    if (params.build_reference) {
+        if (!params.genome_fasta || !params.genes_gtf || !params.read_length) {
+            error "Build-reference mode requires --genome_fasta, --genes_gtf, and --read_length."
+        }
+    } else {
+        validateParameters()
+    }
 
     // initialize output channels
     ch_multiqc = Channel.empty()
-    multiqc_report = channel.empty()
+    multiqc_report = Channel.empty()
     fastqc_raw = Channel.empty()
     fastqc_trimmed = Channel.empty()
     ch_peaks = Channel.empty()
@@ -100,6 +105,20 @@ workflow {
     ch_motifs_meme = Channel.empty()
     ch_diffbind = Channel.empty()
     ch_manorm = Channel.empty()
+    ch_ppqt = Channel.empty()
+    ch_deeptools_bw = Channel.empty()
+    ch_deeptools_bw_input_norm = Channel.empty()
+    ch_deeptools_stats = Channel.empty()
+    ch_dedup_bam = Channel.empty()
+    ch_dedup_tagalign = Channel.empty()
+
+    PREPARE_GENOME()
+
+    if (!params.build_reference) {
+
+    annotation_reference = params.genomes[params.genome] ?: params
+    chipseeker_enabled = params.run_chipseeker &&
+        annotation_reference.bioc_txdb && annotation_reference.bioc_annot ? true : false
 
     sample_sheet = Channel.fromPath(file(params.input, checkIfExists: true))
     contrast_sheet = params.contrasts ? Channel.fromPath(file(params.contrasts, checkIfExists: true)) : params.contrasts
@@ -108,7 +127,6 @@ workflow {
     CUTADAPT(raw_fastqs).reads | POOL_INPUTS
     trimmed_fastqs = POOL_INPUTS.out.reads
 
-    PREPARE_GENOME()
     chrom_sizes = PREPARE_GENOME.out.chrom_sizes
     effective_genome_size = PREPARE_GENOME.out.effective_genome_size
 
@@ -128,6 +146,8 @@ workflow {
     DEDUPLICATE(aligned_bam, chrom_sizes, effective_genome_size)
     deduped_bam = DEDUPLICATE.out.bam
     deduped_tagalign = DEDUPLICATE.out.tag_align
+    ch_dedup_bam = DEDUPLICATE.out.bam
+    ch_dedup_tagalign = DEDUPLICATE.out.tag_align
 
     PHANTOM_PEAKS(deduped_bam).fraglen | PPQT_PROCESS
     frag_lengths = PPQT_PROCESS.out.fraglen
@@ -227,7 +247,8 @@ workflow {
                 .set{ ch_consensus_union }
             ANNOTATE_CONS_UNION(ch_consensus_union,
                     PREPARE_GENOME.out.bioc_txdb,
-                    PREPARE_GENOME.out.bioc_annot)
+                    PREPARE_GENOME.out.bioc_annot,
+                    chipseeker_enabled)
             MOTIFS_CONS_UNION(ch_consensus_union,
                     PREPARE_GENOME.out.fasta,
                     PREPARE_GENOME.out.meme_motifs)
@@ -257,7 +278,8 @@ workflow {
 
             ANNOTATE_CONS_CORCES(CONSENSUS_CORCES.out.peaks,
                     PREPARE_GENOME.out.bioc_txdb,
-                    PREPARE_GENOME.out.bioc_annot)
+                    PREPARE_GENOME.out.bioc_annot,
+                    chipseeker_enabled)
             MOTIFS_CONS_CORCES(CONSENSUS_CORCES.out.peaks,
                     PREPARE_GENOME.out.fasta,
                     PREPARE_GENOME.out.meme_motifs)
@@ -305,6 +327,7 @@ workflow {
         multiqc_report = MULTIQC.out
     }
 
+    }
 
     publish:
         genome = PREPARE_GENOME.out.conf
@@ -316,8 +339,8 @@ workflow {
         deeptools_stats = ch_deeptools_stats
         multiqc_report = multiqc_report
         multiqc_inputs = ch_multiqc
-        dedup_bam = DEDUPLICATE.out.bam
-        dedup_tagalign = DEDUPLICATE.out.tag_align
+        dedup_bam = ch_dedup_bam
+        dedup_tagalign = ch_dedup_tagalign
         peaks = ch_peaks
         peaks_consensus = ch_peaks_consensus
         annot = ch_annot

@@ -19,6 +19,11 @@ jobs:
         uses: lycheeverse/lychee-action@v2
         with:
           fail: false
+          # Verified in a browser; exclude only this URL from automated checks.
+          args: >-
+            --verbose --no-progress
+            --exclude '^https://www\.hhs\.gov/vulnerability-disclosure-policy/index\.html$'
+            './**/*.md' './**/*.html' './**/*.rst'
 
       - name: Create Issue From File
         if: steps.lychee.outputs.exit_code != 0

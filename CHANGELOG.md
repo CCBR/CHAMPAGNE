@@ -1,11 +1,29 @@
 ## CHAMPAGNE development version
 
+## CHAMPAGNE 0.7.2
+
+- Keep `nextflow inspect` JSON parseable by skipping Spooker during inspection. (#412, @kelly-sovacool)
+
+## CHAMPAGNE 0.7.1
+
+- Fix documentation links to installation instructions, nf-core guidance, and publication full text. (#407, @kelly-sovacool)
+- Fix permission errors when running workflows installed with `pip`. (#406, @kelly-sovacool)
+- Pin `ccbr_tools` to v0.7. (#400, @kelly-sovacool)
+- The documentation website is now built with Quarto and uses the FNL theme, with a version selector for viewing docs of past releases. (#394, @kelly-sovacool)
+
+## CHAMPAGNE 0.7.0
+
 - Fix broken link to diagram in docs. (#348, @padmashris)
 - Optionally skip blacklist filtering if no blacklist index, bed, or fasta file is provided. (#349, @kelly-sovacool)
 - Skip fastq screen if the config file or database are not provided. (#351, @kelly-sovacool)
 - Fix process container syntax to comply with docker runtime. (#352, @padmashris, @kelly-sovacool)
 - Improve documentation:
   - Specify that Nextflow version 25.10.0 is required as of now. (#356, @kelly-sovacool)
+- Replace the `-entry MAKE_REFERENCE` workflow entrypoint with a `--build_reference` flag, fixing an error caused by incompatible output directives between the two workflows. (#385, @kelly-sovacool)
+  - Custom reference genome FASTA, GTF, and blacklist files may now be gzip-compressed.
+  - Custom spike-in genomes are now supported with `--spike_genome_fasta` and `--spike_blacklist_bed`, which build the spike-in reference the same way as the main reference genome.
+  - Unknown genome names now raise an informative error that lists the genomes available in `conf/genomes.config`.
+- Add support for T2T human genome with ribosomal DNA (`hs1_chrR`) on biowulf. (#386, @kelly-sovacool)
 
 ## CHAMPAGNE 0.6.0
 
@@ -50,7 +68,7 @@
 
 - Contrasts are now specified as a TSV file instead of YAML. (#224, @kelly-sovacool)
   - See the example contrast sheets in `assets/`.
-- New consensus peak method from Corces _et al._ ([doi:10.1126/science.aav1898](https://www.science.org/doi/10.1126/science.aav1898)). (#225, #246, @kelly-sovacool)
+- New consensus peak method from Corces _et al._ ([doi:10.1126/science.aav1898](https://pmc.ncbi.nlm.nih.gov/articles/PMC6408149/)). (#225, #246, @kelly-sovacool)
 - Normalization with a spike-in genome is now supported. (#259, @kelly-sovacool)
   - Set `params.spike_genome` to `dmelr6.32` or `ecoli_k12`
   - The normalization method can be set with `params.spike_norm_method` to `delorenzi` (default) or `guenther`. (#267, @kelly-sovacool)

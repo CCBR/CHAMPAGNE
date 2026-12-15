@@ -1,12 +1,14 @@
+import json
 import os.path
 import pathlib
+import shlex
+import shutil
 import subprocess
 import tempfile
 
 import pytest
 from ccbr_tools.shell import shell_run
-
-# from champagne.src.util import run_nextflow
+from champagne.src.__main__ import repo_base as installed_repo_base
 
 
 def test_help():
@@ -42,36 +44,80 @@ def test_citation():
     assert "title = {CHAMPAGNE" in output
 
 
-def test_preview():
-    output = subprocess.run(
-        "./bin/champagne run -preview -c tests/nxf/ci_stub.config --mode local",
-        capture_output=True,
-        shell=True,
-        text=True,
-        check=True,
-    ).stdout
-    cmd_line = {
-        line.split(":")[0].strip(): line.split(":")[1].strip()
-        for line in output.split("\n")
-        if ":" in line
-    }["cmd line"]
-    assert "-preview" in cmd_line and "-resume" in cmd_line
+def test_packaged_pipeline_scripts_are_executable():
+    source_root = pathlib.Path(__file__).resolve().parents[1]
+    source_scripts = [source_root / "main.py", *(source_root / "bin").iterdir()]
+    executable_scripts = [
+        path.relative_to(source_root)
+        for path in source_scripts
+        if path.is_file() and path.stat().st_mode & 0o111
+    ]
+    assert pathlib.Path("bin/check_samplesheet.py") in executable_scripts
+
+    installed_root = installed_repo_base()
+    not_executable = [
+        str(path)
+        for path in executable_scripts
+        if not os.access(installed_root / path, os.X_OK)
+    ]
+    assert not not_executable, (
+        "Installed pipeline scripts are not executable: " + ", ".join(not_executable)
+    )
 
 
-def test_forceall():
-    output = subprocess.run(
-        "./bin/champagne run --forceall -preview -c tests/nxf/ci_stub.config --mode local",
-        capture_output=True,
-        shell=True,
-        text=True,
+@pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
+@pytest.mark.parametrize("parser", ["v1", "v2"])
+def test_nextflow_config_parses(tmp_path, parser):
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        ["nextflow", "-q", "config", "-o", "json", str(repo)],
+        cwd=tmp_path,
+        env={**os.environ, "NXF_SYNTAX_PARSER": parser},
         check=True,
-    ).stdout
-    cmd_line = {
-        line.split(":")[0].strip(): line.split(":")[1].strip()
-        for line in output.split("\n")
-        if ":" in line
-    }["cmd line"]
-    assert "-preview" in cmd_line and "-resume" not in cmd_line
+        capture_output=True,
+        text=True,
+    )
+    config = json.loads(result.stdout)
+    params = config["params"]
+    assert params["deeptools_normalize_samples"] == params["deeptools_normalize_using"]
+    assert config["outputDir"] == params["outputDir"]
+    assert params["tracedir"] == f"{params['outputDir']}/pipeline_info"
+    assert "withName:.*POOL_INPUTS:CONCAT_INPUTS.*" in config["process"]
+
+
+@pytest.mark.skipif(shutil.which("nextflow") is None, reason="nextflow not on PATH")
+@pytest.mark.parametrize("force_all", [False, True], ids=["resume", "forceall"])
+def test_real_nextflow_preview(tmp_path, force_all):
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    champagne = str(repo / "bin/champagne")
+    shell_run(
+        shlex.join([champagne, "init", "--output", str(tmp_path)]),
+        capture_output=False,
+    )
+
+    args = [champagne, "run", "--output", str(tmp_path), "--mode", "local"]
+    if force_all:
+        args.append("--forceall")
+    args.extend(
+        [
+            "-preview",
+            "-c",
+            str(repo / "tests/nxf/ci_stub.config"),
+            "--index_dir",
+            str(repo / "tests/data"),
+        ]
+    )
+    shell_run(shlex.join(args), capture_output=False)
+
+    log = (tmp_path / ".nextflow.log").read_text()
+    launcher = next(
+        line for line in log.splitlines() if "nextflow.cli.Launcher - $>" in line
+    )
+    command = launcher.split()
+    assert "-preview" in command
+    assert ("-resume" in command) is not force_all
+    assert "Execution complete -- Goodbye" in log
+    assert not any("] ERROR " in line for line in log.splitlines())
 
 
 def test_init():
@@ -107,9 +153,10 @@ def test_init_default():
 
 
 def test_run_no_init():
-    with pytest.raises(
-        subprocess.CalledProcessError
-    ), tempfile.TemporaryDirectory() as tmp_dir:
+    with (
+        pytest.raises(subprocess.CalledProcessError),
+        tempfile.TemporaryDirectory() as tmp_dir,
+    ):
         output = shell_run(
             f"./bin/champagne run --output {tmp_dir} --mode local",
             check=True,

@@ -30,7 +30,7 @@ CHAMPAGNE implements two methods for spike-in normalization:
 - **delorenzi**: This method uses [`deepTools multiBamSummary
 --scalingFactors`](https://deeptools.readthedocs.io/en/develop/content/tools/multiBamSummary.html#output-optional-options)
   to calculate the scaling factors, which is similar to the method described
-  here: [10.1101/gr.168260.113](https://doi.org/10.1101/gr.168260.113). To use
+  here: [10.1101/gr.168260.113](https://pmc.ncbi.nlm.nih.gov/articles/PMC4079971/). To use
   this method, set the `spike_norm_method` parameter to `delorenzi` (default).
 
 - **guenther**: This method is described in the supplementary material of
