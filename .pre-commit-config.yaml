@@ -21,7 +21,7 @@ repos:
       - id: check-json
   # CCBR custom hooks
   - repo: https://github.com/CCBR/Tools
-    rev: v0.7
+    rev: v0.7.2
     hooks:
       - id: sync-nextflow-version
   # spell check
@@ -33,7 +33,7 @@ repos:
         exclude: ^tests/test-data\.config$
   # Python formatting
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.7
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]
